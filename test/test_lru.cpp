@@ -4,39 +4,39 @@
 #include <string>
 #include <vector>
 
-#include "kcache/cache.h"
+#include "HashRingcache/cache.h"
 
 TEST(LRUCacheTest, TestGet) {
-    kcache::LRUCache cache{100, nullptr};
+    HashRingcache::LRUCache cache{100, nullptr};
     auto ret = cache.Get("1");
     EXPECT_EQ(ret, std::nullopt);
 
-    cache.Set("abcdefg", kcache::ByteView{"abcdefg"});
+    cache.Set("abcdefg", HashRingcache::ByteView{"abcdefg"});
     ret = cache.Get("abcdefg");
     EXPECT_NE(ret, std::nullopt);
     EXPECT_EQ(ret.value().ToString(), "abcdefg");
 
-    cache.Set("11", kcache::ByteView{"22"});
+    cache.Set("11", HashRingcache::ByteView{"22"});
     ret = cache.Get("11");
     EXPECT_NE(ret, std::nullopt);
     EXPECT_EQ(ret.value().ToString(), "22");
 
-    cache.Set("123456789", kcache::ByteView{"123456789"});
+    cache.Set("123456789", HashRingcache::ByteView{"123456789"});
     ret = cache.Get("123456789");
     EXPECT_NE(ret, std::nullopt);
     EXPECT_EQ(ret.value().ToString(), "123456789");
 }
 
 TEST(LRUCacheTest, TestRemoveOldest) {
-    kcache::LRUCache cache{40, nullptr};
-    cache.Set("12345", kcache::ByteView{"abcde"});
-    cache.Set("67890", kcache::ByteView{"fghij"});
-    cache.Set("xxxxx", kcache::ByteView{"11111"});
-    cache.Set("yyyyy", kcache::ByteView{"22222"});
+    HashRingcache::LRUCache cache{40, nullptr};
+    cache.Set("12345", HashRingcache::ByteView{"abcde"});
+    cache.Set("67890", HashRingcache::ByteView{"fghij"});
+    cache.Set("xxxxx", HashRingcache::ByteView{"11111"});
+    cache.Set("yyyyy", HashRingcache::ByteView{"22222"});
 
-    // 这个时候应该已经满了
-    // 再加入新的缓存，原来最旧的缓存 {"12345", "abcde"}会被淘汰
-    cache.Set("zzzzz", kcache::ByteView{"33333"});
+    // 這個時候應該已經滿了
+    // 再加入新的快取，原來最舊的快取 {"12345", "abcde"} 會被淘汰
+    cache.Set("zzzzz", HashRingcache::ByteView{"33333"});
 
     auto ret = cache.Get("12345");
     EXPECT_EQ(ret, std::nullopt);
@@ -46,19 +46,19 @@ TEST(LRUCacheTest, TestRemoveOldest) {
 }
 
 TEST(LRUCacheTest, TestEvictedFunc) {
-    std::vector<kcache::Entry> kvs;
-    auto evicted_func = [&](std::string key, const kcache::ByteView& value) {
+    std::vector<HashRingcache::Entry> kvs;
+    auto evicted_func = [&](std::string key, const HashRingcache::ByteView& value) {
         std::cout << "test evicted function...\n";
-        kvs.emplace_back(kcache::Entry{key, value});
+        kvs.emplace_back(HashRingcache::Entry{key, value});
     };
-    kcache::LRUCache cache{10, evicted_func};
+    HashRingcache::LRUCache cache{10, evicted_func};
 
-    // 容量只有10，也就是在完成下面四次插入后，key1 和 k2 会被淘汰
-    cache.Set("key1", kcache::ByteView{"123456"});
-    cache.Set("k2", kcache::ByteView{"v2"});
-    cache.Set("k3", kcache::ByteView{"v3"});
-    cache.Set("k4", kcache::ByteView{"v4"});
+    // 容量只有 10，也就是在完成下面四次插入後，key1 和 k2 會被淘汰
+    cache.Set("key1", HashRingcache::ByteView{"123456"});
+    cache.Set("k2", HashRingcache::ByteView{"v2"});
+    cache.Set("k3", HashRingcache::ByteView{"v3"});
+    cache.Set("k4", HashRingcache::ByteView{"v4"});
 
-    std::vector<kcache::Entry> expected{{"key1", kcache::ByteView{"123456"}}, {"k2", kcache::ByteView{"v2"}}};
+    std::vector<HashRingcache::Entry> expected{{"key1", HashRingcache::ByteView{"123456"}}, {"k2", HashRingcache::ByteView{"v2"}}};
     EXPECT_EQ(kvs, expected);
 }

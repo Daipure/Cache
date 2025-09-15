@@ -11,18 +11,18 @@
 #include <gflags/gflags.h>
 #include <spdlog/spdlog.h>
 
-#include "kcache/cache.h"
-#include "kcache/group.h"
-#include "kcache/grpc_server.h"
-#include "kcache/peer.h"
+#include "HashRingcache/cache.h"
+#include "HashRingcache/group.h"
+#include "HashRingcache/grpc_server.h"
+#include "HashRingcache/peer.h"
 
-using namespace kcache;
+using namespace HashRingcache;
 
-DEFINE_int32(port, 8001, "节点端口");
-DEFINE_string(node, "A", "节点标识符");
-DEFINE_string(etcd_endpoints, "http://127.0.0.1:2379", "etcd地址");
+DEFINE_int32(port, 8001, "節點連接埠");
+DEFINE_string(node, "A", "節點識別碼");
+DEFINE_string(etcd_endpoints, "http://127.0.0.1:2379", "etcd位址");
 
-// 模拟数据库
+// 模擬資料庫
 std::unordered_map<std::string, std::string> db = {
     {"Tom", "400"}, {"Kerolt", "370"},  {"Jack", "296"},  {"Alice", "320"},
     {"Bob", "280"}, {"Charlie", "410"}, {"Diana", "390"}, {"Eve", "310"},
@@ -35,20 +35,20 @@ int main(int argc, char** argv) {
     gflags::ParseCommandLineFlags(&argc, &argv, true);
 
     spdlog::set_level(spdlog::level::debug);
-    spdlog::set_pattern("[knode][%^%l%$] %v");
+    spdlog::set_pattern("[HashRingcachenode][%^%l%$] %v");
 
     std::string addr = "localhost:" + std::to_string(FLAGS_port);
-    std::string service_name = "kcache";
+    std::string service_name = "HashRingcache";
     spdlog::info("[node{}] start at: {}", FLAGS_node, addr);
 
     try {
-        // 创建节点，同时注册到etcd
+        // 建立節點，同時註冊到 etcd
         ServerOptions opts;
         opts.etcd_endpoints = {FLAGS_etcd_endpoints};
         auto node = std::make_unique<CacheGrpcServer>(addr, service_name, opts);
         spdlog::info("[node{}] server created successfully", FLAGS_node);
 
-        // 启动节点
+        // 啟動節點
         std::thread server_thread{[&] {
             spdlog::info("[node{}] starting service...", FLAGS_node);
             try {
@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
             }
         }};
 
-        // 注册 Ctrl+C 信号处理器用来优雅关闭服务
+        // 註冊 Ctrl+C 訊號處理器用來優雅關閉服務
         handler_wrapper = [&](int signal) {
             if (signal == SIGINT) {
                 spdlog::info("[node{}] received Ctrl+C signal, shutting down service...", FLAGS_node);
@@ -67,14 +67,14 @@ int main(int argc, char** argv) {
                     node->Stop();
                 }
                 spdlog::info("[node{}] service stopped", FLAGS_node);
-                // 不直接 exit，而是要等其他工作线程完成清理工作
+                // 不直接 exit，而是要等其他工作執行緒完成清理工作
             }
         };
         signal(SIGINT, HandleCtrlC);
 
-        std::this_thread::sleep_for(std::chrono::seconds(5));  // 等待服务器启动
+        std::this_thread::sleep_for(std::chrono::seconds(5));  // 等待伺服器啟動
 
-        // 创建缓存组
+        // 建立快取群組
         auto& group = MakeCacheGroup("test", 2 << 20, [&](const std::string& key) -> ByteViewOptional {
             if (db.find(key) != db.end()) {
                 spdlog::info(">_< search [{}] from db\n", key);
@@ -84,12 +84,12 @@ int main(int argc, char** argv) {
             return std::nullopt;
         });
 
-        // 为cache group注册节点选择器
+        // 為 cache group 註冊節點選擇器
         group.RegisterPeerPicker(std::make_unique<PeerPicker>(addr, service_name, FLAGS_etcd_endpoints));
         spdlog::info("[node{}] peer picker registered successfully", FLAGS_node);
         spdlog::info("[node{}] service running, press Ctrl+C to exit...", FLAGS_node);
 
-        // 等待服务器线程
+        // 等待伺服器執行緒
         if (server_thread.joinable()) {
             server_thread.join();
         }

@@ -9,7 +9,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace kcache {
+namespace HashRingcache {
 
 struct ByteView {
     std::vector<char> data_{};
@@ -60,6 +60,6 @@ private:
     std::mutex mtx_;
 };
 
-}  // namespace kcache
+}  // namespace HashRingcache
 
 #endif /* LRU_H_ */

@@ -1,4 +1,4 @@
-#include "kcache/peer.h"
+#include "HashRingcache/peer.h"
 
 #include <cassert>
 #include <cstdio>
@@ -14,16 +14,16 @@
 #include <etcd/Value.hpp>
 #include <etcd/Watcher.hpp>
 
-#include "kcache/consistent_hash.h"
+#include "HashRingcache/consistent_hash.h"
 
-namespace kcache {
+namespace HashRingcache {
 
 PeerPicker::PeerPicker(const std::string& addr, const std::string& svc_name, const std::string& etcd_endpoints,
                        HashConfig cfg)
     : self_addr_(addr), service_name_(svc_name), cons_hash_(cfg) {
     etcd_client_ = std::make_shared<etcd::Client>(etcd_endpoints);
 
-    // 启动服务发现
+    // 啟動服務發現
     if (!StartServiceDiscovery()) {
         spdlog::error("Failed to start service discovery.");
         throw std::runtime_error("Failed to start service discovery.");
@@ -38,7 +38,7 @@ PeerPicker::~PeerPicker() {
 }
 
 bool PeerPicker::StartServiceDiscovery() {
-    // 获取所有可用的节点
+    // 取得所有可用的節點
     if (!FetchAllServices()) {
         return false;
     }
@@ -107,16 +107,16 @@ auto PeerPicker::GetAllPeers() -> std::vector<Peer*> {
 
 bool PeerPicker::FetchAllServices() {
     std::string prefix_key = "/services/" + service_name_ + "/";
-    etcd::Response resp = etcd_client_->ls(prefix_key).get();  // 列出指定前缀下的所有键​​
+    etcd::Response resp = etcd_client_->ls(prefix_key).get();  // 列出指定前綴下的所有鍵
 
     if (!resp.is_ok()) {
         spdlog::error("Failed to get all services from etcd now: {}", resp.error_message());
         return false;
     }
 
-    // 每个 PeerPicker 都维护一个一致性哈希环
-    // 节点信息通过 etcd 同步：每个节点将自己的地址注册到 etcd，其他节点通过监听 etcd 来发现新节点或节点下线
-    // 哈希环本地更新：当发现节点变化时，每个 PeerPicker 会在本地更新自己的一致性哈希环
+    // 每個 PeerPicker 都維護一個一致性雜湊環
+    // 節點資訊透過 etcd 同步：每個節點將自己的位址註冊到 etcd，其他節點透過監聽 etcd 來發現新節點或節點離線
+    // 雜湊環本地更新：當發現節點變化時，每個 PeerPicker 會在本地更新自己的一致性雜湊環
     std::unique_lock lock{mtx_};
     for (const auto& key : resp.keys()) {
         std::string addr = ParseAddrFromKey(key);
@@ -141,10 +141,10 @@ void PeerPicker::Remove(const std::string& addr) {
 
 auto PeerPicker::ParseAddrFromKey(const std::string& key) -> std::string {
     std::string prefix = "/services/" + service_name_ + "/";
-    if (key.rfind(prefix, 0) == 0) {  // 检查是否以 prefix 开头
+    if (key.rfind(prefix, 0) == 0) {  // 檢查是否以 prefix 開頭
         return key.substr(prefix.length());
     }
     return "";
 }
 
-}  // namespace kcache
+}  // namespace HashRingcache

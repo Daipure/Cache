@@ -8,29 +8,29 @@
 #include <string>
 #include <utility>
 
-#include "kcache/cache.h"
-#include "kcache/peer.h"
-#include "kcache/singleflight.h"
+#include "HashRingcache/cache.h"
+#include "HashRingcache/peer.h"
+#include "HashRingcache/singleflight.h"
 
-namespace kcache {
+namespace HashRingcache {
 
 using DataGetter = std::function<ByteViewOptional(const std::string& key)>;
 
 struct GroupStatus {
-    std::atomic_int64_t loads;          // 加载次数
-    std::atomic_int64_t local_hits;     // 本地缓存命中次数
-    std::atomic_int64_t local_misses;   // 本地缓存未命中次数
-    std::atomic_int64_t peer_hits;      // 从对等节点获取成功次数
-    std::atomic_int64_t peer_misses;    // 从对等节点获取失败次数
-    std::atomic_int64_t loader_hits;    // 从加载器获取成功次数
-    std::atomic_int64_t loader_errors;  // 从加载器获取失败次数
-    std::atomic_int64_t load_duration;  // 加载总耗时（纳秒）};
+    std::atomic_int64_t loads;          // 載入次數
+    std::atomic_int64_t local_hits;     // 本地快取命中次數
+    std::atomic_int64_t local_misses;   // 本地快取未命中次數
+    std::atomic_int64_t peer_hits;      // 從對等節點取得成功次數
+    std::atomic_int64_t peer_misses;    // 從對等節點取得失敗次數
+    std::atomic_int64_t loader_hits;    // 從載入器取得成功次數
+    std::atomic_int64_t loader_errors;  // 從載入器取得失敗次數
+    std::atomic_int64_t load_duration;  // 載入總耗時（奈秒）
 };
 
 enum class SyncFlag {
     SET,
     DELETE,
-    INVALIDATE,  // 缓存失效，只删除本地缓存，不通过getter重新加载
+    INVALIDATE,  // 快取失效，只刪除本地快取，不透過 getter 重新載入
 };
 
 class CacheGroup {
@@ -63,10 +63,10 @@ public:
 
     bool Delete(const std::string& key, bool is_from_peer = false);
 
-    // 处理来自其他节点的失效请求
+    // 處理來自其他節點的失效請求
     bool InvalidateFromPeer(const std::string& key);
 
-    // 自身主动处理失效缓存
+    // 自身主動處理失效快取
     bool Invalidate(const std::string& key);
 
     void SyncToPeers(const std::string& key, SyncFlag op, ByteView value);
@@ -91,6 +91,6 @@ private:
 auto MakeCacheGroup(const std::string& name, int64_t bytes, DataGetter getter) -> CacheGroup&;
 auto GetCacheGroup(const std::string& name) -> CacheGroup*;
 
-}  // namespace kcache
+}  // namespace HashRingcache
 
 #endif /* CACHE_H_ */

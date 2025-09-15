@@ -8,14 +8,14 @@
 #include <string>
 #include <thread>
 
-#include "kcache.grpc.pb.h"
-#include "kcache/consistent_hash.h"
+#include "HashRingcache.grpc.pb.h"
+#include "HashRingcache/consistent_hash.h"
 
-DEFINE_int32(http_port, 9000, "HTTP服务端口");
-DEFINE_string(etcd_endpoints, "http://127.0.0.1:2379", "etcd地址");
-DEFINE_string(service_name, "kcache", "缓存服务名称");
+DEFINE_int32(http_port, 9000, "HTTP服務連接埠");
+DEFINE_string(etcd_endpoints, "http://127.0.0.1:2379", "etcd位址");
+DEFINE_string(service_name, "HashRingcache", "快取服務名稱");
 
-using namespace kcache;
+using namespace HashRingcache;
 
 class HttpGateway {
 public:
@@ -162,7 +162,7 @@ private:
                         for (const auto& key : resp.keys()) {
                             spdlog::debug("Discovered key: {}", key);
                             std::string addr;
-                            if (key.rfind(prefix, 0) == 0) {  // 检查是否以 prefix 开头
+                            if (key.rfind(prefix, 0) == 0) {  // 檢查是否以 prefix 開頭
                                 addr = key.substr(prefix.length());
                             }
                             if (addr.empty()) {
@@ -171,7 +171,7 @@ private:
                             cache_nodes_.push_back(addr);
                             nodes.push_back(addr);
                         }
-                        // 更新一致性哈希环
+                        // 更新一致性雜湊環
                         if (!nodes.empty()) {
                             consistent_hash_.Add(nodes);
                         }
@@ -185,16 +185,16 @@ private:
         }};
     }
 
-    auto GetCacheClient(const std::string& key) -> std::unique_ptr<pb::KCache::Stub> {
+    auto GetCacheClient(const std::string& key) -> std::unique_ptr<pb::HashRingcacheService::Stub> {
         std::lock_guard<std::mutex> lock(nodes_mutex_);
         if (cache_nodes_.empty()) {
             return nullptr;
         }
 
-        // 使用一致性哈希选择节点
+        // 使用一致性雜湊選擇節點
         std::string target_addr = consistent_hash_.Get(key);
         if (target_addr.empty()) {
-            // 如果一致性哈希没有返回节点，回退到轮询
+            // 如果一致性雜湊沒有返回節點，則退回到輪詢
             target_addr = cache_nodes_[current_node_index_ % cache_nodes_.size()];
             current_node_index_++;
         }
@@ -202,7 +202,7 @@ private:
         spdlog::debug("Routing key '{}' to node '{}'", key, target_addr);
 
         auto channel = grpc::CreateChannel(target_addr, grpc::InsecureChannelCredentials());
-        return pb::KCache::NewStub(channel);
+        return pb::HashRingcacheService::NewStub(channel);
     }
 
     void SendError(httplib::Response& res, int code, const std::string& message) {
@@ -222,7 +222,7 @@ private:
     std::mutex nodes_mutex_;
     std::atomic<size_t> current_node_index_{0};
     std::thread discovery_thread_;
-    kcache::ConsistentHashMap consistent_hash_;  // 一致性哈希环
+    HashRingcache::ConsistentHashMap consistent_hash_;  // 一致性雜湊環
 };
 
 int main(int argc, char** argv) {

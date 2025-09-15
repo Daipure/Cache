@@ -1,42 +1,42 @@
-# 构建产物
+# 建置產物
 build/
 .cache/
 .conan/
 
-# IDE 文件
+# IDE 檔案
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# Git 文件
+# Git 檔案
 .git/
 .gitignore
 
-# 临时文件
+# 暫存檔案
 *.tmp
 *.temp
 *.log
 
-# 系统文件
+# 系統檔案
 .DS_Store
 Thumbs.db
 
-# 文档文件
+# 文件檔案
 *.md
 !README.md
 *.txt
 !conanfile.txt
 !CMakeLists.txt
 
-# 图片文件
+# 圖片檔案
 *.png
 *.jpg
 *.jpeg
 *.gif
 
-# 压缩文件
+# 壓縮檔案
 *.zip
 *.tar.gz
 *.tar.bz2

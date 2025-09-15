@@ -1,13 +1,13 @@
-#include "kcache/consistent_hash.h"
+#include "HashRingcache/consistent_hash.h"
 
 #include <mutex>
 
 #include <fmt/base.h>
 #include <fmt/format.h>
 
-namespace kcache {
+namespace HashRingcache {
 
-// CRC32 IEEE 查找表，兼容 Go 的 crc32.ChecksumIEEE
+// CRC32 IEEE 查詢表，相容 Go 的 crc32.ChecksumIEEE
 static constexpr uint32_t kCrc32IEEETable[256] = {
     0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419, 0x706af48f, 0xe963a535, 0x9e6495a3, 0x0edb8832,
     0x79dcb8a4, 0xe0d5e91e, 0x97d2d988, 0x09b64c2b, 0x7eb17cbd, 0xe7b82d07, 0x90bf1d91, 0x1db71064, 0x6ab020f2,
@@ -49,13 +49,13 @@ uint32_t Crc32IEEE(const std::string& data) {
 }
 
 ConsistentHashMap::ConsistentHashMap(HashConfig cfg) : config_(cfg), total_requests_(0), is_balancer_stop_(false) {
-    StartBalancer();  // 启动负载均衡器
+    StartBalancer();  // 啟動負載均衡器
 }
 
 ConsistentHashMap::~ConsistentHashMap() {
     is_balancer_stop_ = true;
     if (balancer_thread_.joinable()) {
-        balancer_thread_.join();  // 等待负载均衡器线程完成
+        balancer_thread_.join();  // 等待負載均衡器執行緒完成
     }
 }
 
@@ -64,17 +64,17 @@ bool ConsistentHashMap::Add(const std::vector<std::string>& nodes) {
         return false;
     }
 
-    std::unique_lock lock{mtx_};  // 获取写锁
+    std::unique_lock lock{mtx_};  // 取得寫入鎖
 
     for (const auto& node : nodes) {
         if (node.empty()) {
             continue;
         }
-        // 为节点添加虚拟节点
+        // 為節點新增虛擬節點
         AddNode(node, config_.replicas);
     }
 
-    // 重新排序哈希环
+    // 重新排序雜湊環
     std::sort(keys_.begin(), keys_.end());
     return true;
 }
@@ -84,27 +84,27 @@ bool ConsistentHashMap::Remove(const std::string& node) {
         return false;
     }
 
-    std::unique_lock lock{mtx_};  // 获取写锁
+    std::unique_lock lock{mtx_};  // 取得寫入鎖
 
     auto it_replicas = node_replicas_.find(node);
     if (it_replicas == node_replicas_.end()) {
-        return false;  // 节点未找到
+        return false;  // 找不到節點
     }
 
     int replicas = it_replicas->second;
 
-    // 移除节点的所有虚拟节点
+    // 移除節點的所有虛擬節點
     for (int i = 0; i < replicas; ++i) {
         std::string hash_key = fmt::format("{}-{}", node, std::to_string(i));
         int hash = static_cast<int>(config_.hash_func(hash_key));
-        hash_map_.erase(hash);  // 从哈希映射中移除
-        // 从哈希环中移除哈希值
+        hash_map_.erase(hash);  // 從雜湊對映中移除
+        // 從雜湊環中移除雜湊值
         auto it = std::remove(keys_.begin(), keys_.end(), hash);
         keys_.erase(it, keys_.end());
     }
 
     node_replicas_.erase(node);
-    node_counts_.erase(node);  // 从负载统计中移除
+    node_counts_.erase(node);  // 從負載統計中移除
     return true;
 }
 
@@ -113,23 +113,23 @@ auto ConsistentHashMap::Get(const std::string& key) -> std::string {
         return "";
     }
 
-    std::shared_lock lock{mtx_};  // 获取读锁
+    std::shared_lock lock{mtx_};  // 取得讀取鎖
 
     if (keys_.empty()) {
         return "";
     }
 
     int hash = static_cast<int>(config_.hash_func(key));
-    // 二分查找：找到第一个大于等于 hash 的位置
+    // 二分搜尋：找到第一個大於等於 hash 的位置
     auto it = std::lower_bound(keys_.begin(), keys_.end(), hash);
 
-    // 处理边界情况：如果到了末尾，则回到开头
+    // 處理邊界情況：如果到了末尾，則回到開頭
     if (it == keys_.end()) {
         it = keys_.begin();
     }
 
     std::string node = hash_map_[*it];
-    // 增加节点计数和总请求数，这里使用原子操作
+    // 增加節點計數和總請求數，這裡使用原子操作
     ++node_counts_[node];
     ++total_requests_;
 
@@ -137,7 +137,7 @@ auto ConsistentHashMap::Get(const std::string& key) -> std::string {
 }
 
 auto ConsistentHashMap::GetStats() -> std::unordered_map<std::string, double> {
-    std::shared_lock lock{mtx_};  // 获取读锁
+    std::shared_lock lock{mtx_};  // 取得讀取鎖
 
     std::unordered_map<std::string, double> stats;
     long long curr_total = total_requests_.load();
@@ -155,8 +155,8 @@ void ConsistentHashMap::StartBalancer() {
     is_balancer_stop_ = false;
     balancer_thread_ = std::thread{[this] {
         while (!is_balancer_stop_) {
-            std::this_thread::sleep_for(std::chrono::seconds(1));  // 每秒检查一次
-            if (!is_balancer_stop_) {  // 再次检查，防止在 sleep 期间被要求停止
+            std::this_thread::sleep_for(std::chrono::seconds(1));  // 每秒檢查一次
+            if (!is_balancer_stop_) {  // 再次檢查，防止在 sleep 期間被要求停止
                 CheckAndRebalance();
             }
         }
@@ -174,7 +174,7 @@ void ConsistentHashMap::AddNode(const std::string& node, int replicas) {
         hash_map_[hash] = node;
     }
     node_replicas_[node] = replicas;
-    // 如果节点是新添加的，初始化其计数器
+    // 如果節點是新加入的，初始化其計數器
     if (node_counts_.find(node) == node_counts_.end()) {
         node_counts_[node] = 0;
     }
@@ -182,7 +182,7 @@ void ConsistentHashMap::AddNode(const std::string& node, int replicas) {
 
 void ConsistentHashMap::CheckAndRebalance() {
     if (total_requests_.load() < 1000) {
-        return;  // 样本太少，不进行调整
+        return;  // 樣本太少，不進行調整
     }
 
     std::shared_lock lock{mtx_};
@@ -191,12 +191,12 @@ void ConsistentHashMap::CheckAndRebalance() {
         return;
     }
 
-    // 计算系统平均负载：总请求数 / 物理节点数量
+    // 計算系統平均負載：總請求數 / 實體節點數量
     long long current_total_requests = total_requests_.load();
     double avg_load = static_cast<double>(current_total_requests) / node_replicas_.size();
     double max_diff = 0.0;
 
-    // 遍历所有节点计算负载偏差，计算每个节点的负载与平均负载的差异百分比
+    // 遍歷所有節點計算負載偏差，計算每個節點的負載與平均負載的差異百分比
     for (auto const& [node, count] : node_counts_) {
         double diff = std::abs(static_cast<double>(count.load()) - avg_load);
         // 避免除以零
@@ -204,20 +204,20 @@ void ConsistentHashMap::CheckAndRebalance() {
             if (diff / avg_load > max_diff) {
                 max_diff = diff / avg_load;
             }
-        } else if (diff > 0) {  // If avgLoad is 0 but there are counts, it's imbalanced
-            max_diff = 1.0;     // Max imbalance
+        } else if (diff > 0) {  // 如果 avgLoad 為 0 但有計數，則表示不平衡
+            max_diff = 1.0;     // 最大不平衡
         }
     }
-    lock.unlock();  // 释放读锁，因为 rebalanceNodes 需要写锁
+    lock.unlock();  // 釋放讀取鎖，因為 rebalanceNodes 需要寫入鎖
 
-    // 如果负载不均衡度超过阈值，调整虚拟节点
+    // 如果負載不均衡度超過閾值，調整虛擬節點
     if (max_diff > config_.load_balance_threshold) {
         RebalanceNodes();
     }
 }
 
 void ConsistentHashMap::RebalanceNodes() {
-    std::unique_lock lock{mtx_};  // 获取写锁
+    std::unique_lock lock{mtx_};  // 取得寫入鎖
 
     if (node_replicas_.empty()) {
         return;
@@ -226,8 +226,8 @@ void ConsistentHashMap::RebalanceNodes() {
     long long current_total_requests = total_requests_.load();
     double avg_load = static_cast<double>(current_total_requests) / node_replicas_.size();
 
-    // 调整每个节点的虚拟节点数量
-    // 注意：这里需要创建一个副本，因为在循环中可能会修改 nodeReplicas 和 nodeCounts
+    // 調整每個節點的虛擬節點數量
+    // 注意：這裡需要建立一個副本，因為在迴圈中可能會修改 nodeReplicas 和 nodeCounts
     std::unordered_map<std::string, int> curr_replicas = node_replicas_;
     std::unordered_map<std::string, long long> curr_counts;
     for (auto const& [node, count] : node_counts_) {
@@ -247,14 +247,14 @@ void ConsistentHashMap::RebalanceNodes() {
 
         int new_replicas;
         if (load_ratio > 1.0) {
-            // 负载过高，减少虚拟节点
+            // 負載過高，減少虛擬節點
             new_replicas = static_cast<int>(std::round(static_cast<double>(old_replicas) / load_ratio));
         } else {
-            // 负载过低，增加虚拟节点
+            // 負載過低，增加虛擬節點
             new_replicas = static_cast<int>(std::round(static_cast<double>(old_replicas) * (2.0 - load_ratio)));
         }
 
-        // 确保在限制范围内
+        // 確保在限制範圍內
         if (new_replicas < config_.min_replicas) {
             new_replicas = config_.min_replicas;
         }
@@ -263,8 +263,8 @@ void ConsistentHashMap::RebalanceNodes() {
         }
 
         if (new_replicas != old_replicas) {
-            // 重新添加节点的虚拟节点：先移除旧的，再添加新的
-            // 移除节点的所有虚拟节点
+            // 重新新增節點的虛擬節點：先移除舊的，再新增新的
+            // 移除節點的所有虛擬節點
             int replicas_to_remove = node_replicas_[node];
             for (int i = 0; i < replicas_to_remove; ++i) {
                 std::string hashKey = node + "-" + std::to_string(i);
@@ -275,19 +275,19 @@ void ConsistentHashMap::RebalanceNodes() {
             }
             node_replicas_.erase(node);
 
-            // 添加新的虚拟节点
+            // 新增新的虛擬節點
             AddNode(node, new_replicas);
         }
     }
 
-    // 重置计数器
+    // 重設計數器
     for (auto& pair : node_counts_) {
         pair.second.store(0);
     }
     total_requests_.store(0);
 
-    // 重新排序哈希环
+    // 重新排序雜湊環
     std::sort(keys_.begin(), keys_.end());
 }
 
-}  // namespace kcache
+}  // namespace HashRingcache

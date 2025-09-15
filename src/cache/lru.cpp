@@ -1,9 +1,9 @@
-#include "kcache/cache.h"
+#include "HashRingcache/cache.h"
 
 #include <mutex>
 #include <optional>
 
-namespace kcache {
+namespace HashRingcache {
 
 auto LRUCache::Get(const std::string& key) -> ByteViewOptional {
     std::lock_guard lock{mtx_};
@@ -21,18 +21,18 @@ auto LRUCache::Get(const std::string& key) -> ByteViewOptional {
 void LRUCache::Set(const std::string& key, const ByteView& value) {
     std::lock_guard lock{mtx_};
     if (cache_.find(key) != cache_.end()) {
-        // remove old
+        // 移除舊的
         auto ele = cache_[key];
         bytes_ += value.Len() - ele->value_.Len();
         list_.erase(ele);
     } else {
         bytes_ += key.size() + value.Len();
     }
-    // insert new
+    // 插入新的
     list_.emplace_front(key, value);
     cache_[key] = list_.begin();
 
-    // 当 LRUCache 中还有缓存时，如果此时 LRUCache 中的容量超过规定大小，就不断将最久未使用的缓存淘汰
+    // 當 LRUCache 中還有快取時，如果此時 LRUCache 中的容量超過規定大小，就持續將最久未使用的快取淘汰
     while (max_bytes_ != 0 && bytes_ > max_bytes_ && !list_.empty()) {
         RemoveOldest();
     }
@@ -66,4 +66,4 @@ void LRUCache::RemoveOldest() {
     }
 }
 
-}  // namespace kcache
+}  // namespace HashRingcache

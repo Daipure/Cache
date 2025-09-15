@@ -5,11 +5,11 @@
 #include <string>
 #include <unordered_map>
 
-#include "kcache/cache.h"
-#include "kcache/group.h"
-#include "kcache/peer.h"
+#include "HashRingcache/cache.h"
+#include "HashRingcache/group.h"
+#include "HashRingcache/peer.h"
 
-using namespace kcache;
+using namespace HashRingcache;
 
 class CacheGroupTest : public ::testing::Test {
 protected:
@@ -201,7 +201,7 @@ TEST_F(CacheGroupTest, SyncToPeersDelete) {
 
     group.RegisterPeerPicker(std::move(peer_picker));
 
-    group.SyncToPeers("delete_key", SyncFlag::DELETE, ByteView{""});
+    group.SyncToPeers("delete_key", SyncFlag::DELETE, ByteView{"");
 
     // This test ensures the method can be called without errors
 }

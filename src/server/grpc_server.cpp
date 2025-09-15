@@ -1,4 +1,4 @@
-#include "kcache/grpc_server.h"
+#include "HashRingcache/grpc_server.h"
 
 #include <fmt/base.h>
 #include <grpcpp/health_check_service_interface.h>
@@ -8,17 +8,17 @@
 
 #include <memory>
 
-#include "kcache.pb.h"
-#include "kcache/group.h"
+#include "HashRingcache.pb.h"
+#include "HashRingcache/group.h"
 
-namespace kcache {
+namespace HashRingcache {
 
 CacheGrpcServer::CacheGrpcServer(const std::string& addr, const std::string& svc_name, ServerOptions opts)
     : addr_(addr), svc_name_(svc_name), opts_(opts) {
-    // 创建etcd注册器
+    // 建立 etcd 註冊器
     etcd_register_ = std::make_unique<EtcdRegistry>(opts_.etcd_endpoints[0]);
     if (!etcd_register_->Register(svc_name_, addr_)) {
-        throw std::runtime_error("[kcache] Failed to register service with etcd");
+        throw std::runtime_error("[HashRingcache] Failed to register service with etcd");
     }
 }
 
@@ -68,23 +68,23 @@ auto CacheGrpcServer::Invalidate(grpc::ServerContext* context, const pb::Request
     if (!group) {
         return grpc::Status(grpc::StatusCode::NOT_FOUND, "Group not found");
     }
-    // Invalidate RPC 调用总是来自其他节点，调用 InvalidateFromPeer 避免循环传播
+    // Invalidate RPC 呼叫總是來自其他節點，呼叫 InvalidateFromPeer 避免循環傳播
     bool is_invalidate = group->InvalidateFromPeer(request->key());
     response->set_value(is_invalidate);
     return grpc::Status::OK;
 }
 
-// 启动 gRPC 服务器
+// 啟動 gRPC 伺服器
 void CacheGrpcServer::Start() {
     try {
-        // 配置gRPC服务器选项
+        // 設定 gRPC 伺服器選項
         grpc::ServerBuilder builder;
 
-        // 设置最大消息大小
+        // 設定最大訊息大小
         builder.SetMaxReceiveMessageSize(opts_.max_msg_size);
         builder.SetMaxSendMessageSize(opts_.max_msg_size);
 
-        // 配置TLS或非安全连接
+        // 設定 TLS 或非安全連線
         if (opts_.tls) {
             auto creds = LoadTLSCredentials(opts_.cert_file, opts_.key_file);
             if (!creds) {
@@ -95,21 +95,21 @@ void CacheGrpcServer::Start() {
             builder.AddListeningPort(addr_, grpc::InsecureServerCredentials());
         }
 
-        // 启用默认健康检查服务
+        // 啟用預設健康檢查服務
         grpc::EnableDefaultHealthCheckService(true);
         builder.SetOption(grpc::MakeChannelArgumentOption(GRPC_ARG_KEEPALIVE_TIME_MS, 30000));
         builder.SetOption(grpc::MakeChannelArgumentOption(GRPC_ARG_KEEPALIVE_TIMEOUT_MS, 5000));
 
-        // 注册服务
+        // 註冊服務
         builder.RegisterService(this);
 
-        // 构建并启动服务器
+        // 建置並啟動伺服器
         grpc_server_ = builder.BuildAndStart();
         if (!grpc_server_) {
             throw std::runtime_error("Failed to build and start gRPC server");
         }
 
-        // 设置健康检查状态
+        // 設定健康檢查狀態
         auto health_service = grpc_server_->GetHealthCheckService();
         if (health_service) {
             health_service->SetServingStatus(svc_name_, true);
@@ -127,7 +127,7 @@ void CacheGrpcServer::Start() {
     }
 }
 
-// 关闭 gRPC 服务器
+// 關閉 gRPC 伺服器
 void CacheGrpcServer::Stop() {
     is_stop_ = true;
     if (etcd_register_) {
@@ -141,10 +141,10 @@ void CacheGrpcServer::Stop() {
     spdlog::info("gRPC Server {} stopped.", addr_);
 }
 
-// TODO 实现加载 TLS 证书
+// TODO 實作載入 TLS 憑證
 auto CacheGrpcServer::LoadTLSCredentials(const std::string& cert_file, const std::string& key_file)
     -> std::shared_ptr<grpc::ServerCredentials> {
     return grpc::SslServerCredentials(grpc::SslServerCredentialsOptions{});
 }
 
-}  // namespace kcache
+}  // namespace HashRingcache

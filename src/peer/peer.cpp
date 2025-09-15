@@ -1,4 +1,4 @@
-#include "kcache/peer.h"
+#include "HashRingcache/peer.h"
 
 #include <memory>
 #include <optional>
@@ -10,14 +10,14 @@
 #include <grpcpp/support/status.h>
 #include <spdlog/spdlog.h>
 
-#include "kcache.grpc.pb.h"
-#include "kcache.pb.h"
-#include "kcache/cache.h"
+#include "HashRingcache.grpc.pb.h"
+#include "HashRingcache.pb.h"
+#include "HashRingcache/cache.h"
 
-namespace kcache {
+namespace HashRingcache {
 
 Peer::Peer(const std::string& addr) : addr_(addr) {
-    // gRPC 连接选项
+    // gRPC 連線選項
     grpc::ChannelArguments args;
     args.SetInt(GRPC_ARG_INITIAL_RECONNECT_BACKOFF_MS, 100);
     args.SetInt(GRPC_ARG_MAX_RECONNECT_BACKOFF_MS, 1000);
@@ -28,7 +28,7 @@ Peer::Peer(const std::string& addr) : addr_(addr) {
         spdlog::error("Failed to dial server because connection timed out");
     }
 
-    auto grpc_cli = pb::KCache::NewStub(channel);
+    auto grpc_cli = pb::HashRingcacheService::NewStub(channel);
 
     channel_ = std::move(channel);
     grpc_client_ = std::move(grpc_cli);
@@ -55,18 +55,18 @@ auto Peer::Get(const std::string& group_name, const std::string& key) -> ByteVie
 
 bool Peer::Set(const std::string& group_name, const std::string& key, ByteView value) {
     grpc::ClientContext context;
-    // 假设 Set 操作没有硬性超时要求，或者由调用方 context 决定
+    // 假設 Set 操作沒有硬性逾時要求，或由呼叫方 context 決定
 
-    kcache::pb::Request request;  // 使用正确的命名空间
+    HashRingcache::pb::Request request;  // 使用正確的命名空間
     request.set_group(group_name);
     request.set_key(key);
-    request.set_value(value.data_.data(), value.data_.size());  // 从 std::vector<uint8_t> 设置字节数据
+    request.set_value(value.data_.data(), value.data_.size());  // 從 std::vector<uint8_t> 設定位元組資料
 
-    kcache::pb::SetResponse response;  // Set 方法返回 GetResponse
+    HashRingcache::pb::SetResponse response;  // Set 方法返回 SetResponse
     grpc::Status status = grpc_client_->Set(&context, request, &response);
 
     if (!status.ok()) {
-        spdlog::error("Failed to set key to kcache: {}", status.error_message());
+        spdlog::error("Failed to set key to HashRingcache: {}", status.error_message());
         return false;
     }
     return true;
@@ -77,15 +77,15 @@ bool Peer::Delete(const std::string& group_name, const std::string& key) {
     auto deadline = std::chrono::system_clock::now() + std::chrono::seconds(3);
     context.set_deadline(deadline);
 
-    pb::Request request;  // 使用正确的命名空间
+    pb::Request request;  // 使用正確的命名空間
     request.set_group(group_name);
     request.set_key(key);
 
-    pb::DeleteResponse response;  // 使用正确的命名空间和消息类型
+    pb::DeleteResponse response;  // 使用正確的命名空間和訊息類型
     grpc::Status status = grpc_client_->Delete(&context, request, &response);
 
     if (!status.ok()) {
-        spdlog::error("Failed to delete key from kcache: {}", status.error_message());
+        spdlog::error("Failed to delete key from HashRingcache: {}", status.error_message());
         return false;
     }
     return true;
@@ -104,10 +104,10 @@ bool Peer::Invalidate(const std::string& group_name, const std::string& key) {
     grpc::Status status = grpc_client_->Invalidate(&context, request, &response);
 
     if (!status.ok()) {
-        spdlog::error("Failed to invalidate key from kcache: {}", status.error_message());
+        spdlog::error("Failed to invalidate key from HashRingcache: {}", status.error_message());
         return false;
     }
     return true;
 }
 
-}  // namespace kcache
+}  // namespace HashRingcache

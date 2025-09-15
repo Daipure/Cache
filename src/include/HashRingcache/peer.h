@@ -13,14 +13,14 @@
 #include <thread>
 #include <unordered_map>
 
-#include "kcache.grpc.pb.h"
-#include "kcache/cache.h"
-#include "kcache/consistent_hash.h"
+#include "HashRingcache.grpc.pb.h"
+#include "HashRingcache/cache.h"
+#include "HashRingcache/consistent_hash.h"
 
-namespace kcache {
+namespace HashRingcache {
 
 /**
- * @brief 代表一个服务节点
+ * @brief 代表一個服務節點
  *
  */
 class Peer {
@@ -33,9 +33,9 @@ public:
     bool Invalidate(const std::string& group_name, const std::string& key);
 
 private:
-    std::string addr_;  // addr = ip:port，且 addr 将作为这个节点在一致性哈希环中的 name
+    std::string addr_;  // addr = ip:port，且 addr 將作為這個節點在一致性雜湊環中的 name
     std::shared_ptr<grpc::Channel> channel_;
-    std::unique_ptr<pb::KCache::Stub> grpc_client_;
+    std::unique_ptr<pb::HashRingcacheService::Stub> grpc_client_;
 };
 
 class PeerPicker {
@@ -44,10 +44,10 @@ public:
                HashConfig cfg = kDefaultConfig);
     ~PeerPicker();
 
-    // 选择一个 Peer 节点
+    // 選擇一個 Peer 節點
     auto PickPeer(const std::string& key) -> Peer*;
 
-    // 获取所有节点（用于广播）
+    // 取得所有節點（用於廣播）
     auto GetAllPeers() -> std::vector<Peer*>;
 
 private:
@@ -63,13 +63,13 @@ private:
     std::string self_addr_;
     std::string service_name_;
     std::shared_mutex mtx_;
-    std::unordered_map<std::string, std::shared_ptr<Peer>> peers_;  // 节点名称和节点本身的映射
+    std::unordered_map<std::string, std::shared_ptr<Peer>> peers_;  // 節點名稱和節點本身的對映
     std::shared_ptr<etcd::Client> etcd_client_;
     std::unique_ptr<etcd::Watcher> etcd_watcher_;
     std::thread etcd_watch_thread_;
-    ConsistentHashMap cons_hash_;  // 一致性哈希，存储所有（虚拟）节点的哈希值
+    ConsistentHashMap cons_hash_;  // 一致性雜湊，儲存所有（虛擬）節點的雜湊值
 };
 
-}  // namespace kcache
+}  // namespace HashRingcache
 
 #endif /* HTTP_H_ */

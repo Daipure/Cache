@@ -1,4 +1,4 @@
-// 通过线程安全的缓存机制 ，确保对同一个键（key）的多次并发请求只会执行一次实际操作，其他请求会等待并复用结果
+// 透過執行緒安全的快取機制，確保對同一個鍵（key）的多次並行請求只會執行一次實際操作，其他請求會等待並重複使用結果
 
 #ifndef SINGLEFLIGHT_H_
 #define SINGLEFLIGHT_H_
@@ -11,9 +11,9 @@
 #include <string>
 #include <unordered_map>
 
-#include "kcache/cache.h"
+#include "HashRingcache/cache.h"
 
-namespace kcache {
+namespace HashRingcache {
 
 class SingleFlight {
     using Result = std::optional<ByteView>;
@@ -23,26 +23,26 @@ public:
     Result Do(const std::string& key, Func func) {
         std::unique_lock<std::mutex> glock(mtx_);
 
-        // 检查是否有进行中的调用
+        // 檢查是否有進行中的呼叫
         if (map_.find(key) != map_.end()) {
             auto existing_call = map_[key];
-            glock.unlock();  // 释放组锁，避免阻塞其他键的处理
+            glock.unlock();  // 釋放群組鎖，避免阻塞其他鍵的處理
 
-            // 直接等待 future 的结果
+            // 直接等待 future 的結果
             auto result = existing_call->fut.get();
             return result;
         }
 
-        // 创建新的调用对象
+        // 建立新的呼叫物件
         auto new_call = std::make_shared<Call>();
         map_[key] = new_call;
         glock.unlock();
 
-        // 执行用户函数并设置 promise
+        // 執行使用者函式並設定 promise
         Result val = func();
         new_call->prom.set_value(val);
 
-        // 确保从映射中删除条目
+        // 確保從對映中刪除條目
         std::lock_guard<std::mutex> lock(mtx_);
         map_.erase(key);
 
@@ -59,6 +59,6 @@ private:
     std::unordered_map<std::string, std::shared_ptr<Call>> map_;
 };
 
-}  // namespace kcache
+}  // namespace HashRingcache
 
 #endif /* SINGLEFLIGHT_H_ */

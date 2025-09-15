@@ -1,4 +1,4 @@
-#include "kcache/registry.h"
+#include "HashRingcache/registry.h"
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
@@ -12,7 +12,7 @@
 #include <etcd/KeepAlive.hpp>
 #include <etcd/v3/Transaction.hpp>
 
-namespace kcache {
+namespace HashRingcache {
 
 bool EtcdRegistry::Register(const std::string& svc_name, std::string addr) {
     std::string local_ip = GetLocalIP();
@@ -25,7 +25,7 @@ bool EtcdRegistry::Register(const std::string& svc_name, std::string addr) {
     }
     key_ = "/services/" + svc_name + "/" + addr;
 
-    // 创建租约
+    // 建立租約
     auto lease_resp = etcd_client_->leasegrant(10).get();
     if (!lease_resp.is_ok()) {
         spdlog::error("Failed to create lease: {}", lease_resp.error_message());
@@ -33,14 +33,14 @@ bool EtcdRegistry::Register(const std::string& svc_name, std::string addr) {
     }
     lease_id_ = lease_resp.value().lease();
 
-    // 注册服务
+    // 註冊服務
     auto is_ok = etcd_client_->put(key_, addr, lease_id_).get();
     if (!is_ok.is_ok()) {
         spdlog::error("Failed to register [{}] to etcd: {}", key_, is_ok.error_message());
         return false;
     }
 
-    // 启动续约线程
+    // 啟動續約執行緒
     keepalive_thread_ = std::thread{[this] { this->KeepAliveLoop(); }};
     spdlog::info("Etcd Service registered: {}", key_);
     return true;
@@ -54,7 +54,7 @@ void EtcdRegistry::Unregister() {
     if (lease_id_ > 0) {
         auto is_ok = etcd_client_->leaserevoke(lease_id_).wait();
         if (!is_ok) {
-            throw std::runtime_error(fmt::format("[kcache] Failed to revoke lease: {}", lease_id_));
+            throw std::runtime_error(fmt::format("[HashRingcache] Failed to revoke lease: {}", lease_id_));
         } else {
             spdlog::debug("Lease {} revoked successfully", lease_id_);
         }
@@ -96,11 +96,11 @@ void EtcdRegistry::KeepAliveLoop() {
             keepalive.Cancel();
         }
 
-        // 等待间隔（租约时间的1/3）
+        // 等待間隔（租約時間的 1/3）
         std::this_thread::sleep_for(std::chrono::seconds(3));
     }
 
     spdlog::debug("KeepAlive loop exited for lease {}", lease_id_);
 }
 
-}  // namespace kcache
+}  // namespace HashRingcache

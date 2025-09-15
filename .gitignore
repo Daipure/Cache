@@ -1,16 +1,16 @@
-# Xmake cache
+# Xmake 快取
 .xmake/
 
 build/
 CMakeUserPresets.json
 
-# MacOS Cache
+# MacOS 快取
 .DS_Store
 
-# Vscode Cache
+# Vscode 快取
 .vscode/
 
-# gRPC and Protobuf
+# gRPC 和 Protobuf
 *.pb.cc
 *.pb.h
 *.grpc.pb.cc

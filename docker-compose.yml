@@ -1,43 +1,43 @@
 services:
-  kcache-etcd:
+  HashRingcache-etcd:
     image: quay.io/coreos/etcd:v3.5.0
-    container_name: kcache-etcd
+    container_name: HashRingcache-etcd
     network_mode: host
     environment:
       - ETCD_ADVERTISE_CLIENT_URLS=http://0.0.0.0:2379
       - ETCD_LISTEN_CLIENT_URLS=http://0.0.0.0:2379
 
-  kcache-node-a:
-    image: kcache:latest
-    container_name: kcache-node-a
+  HashRingcache-node-a:
+    image: HashRingcache:latest
+    container_name: HashRingcache-node-a
     network_mode: host
     depends_on:
-      - kcache-etcd
-    command: ["/app/bin/knode", "--port=8001", "--node=A", "--etcd_endpoints=http://localhost:2379"]
+      - HashRingcache-etcd
+    command: ["/app/bin/HashRingcachenode", "--port=8001", "--node=A", "--etcd_endpoints=http://localhost:2379"]
 
-  kcache-node-b:
-    image: kcache:latest
-    container_name: kcache-node-b
+  HashRingcache-node-b:
+    image: HashRingcache:latest
+    container_name: HashRingcache-node-b
     network_mode: host
     depends_on:
-      - kcache-etcd
-    command: ["/app/bin/knode", "--port=8002", "--node=B", "--etcd_endpoints=http://localhost:2379"]
+      - HashRingcache-etcd
+    command: ["/app/bin/HashRingcachenode", "--port=8002", "--node=B", "--etcd_endpoints=http://localhost:2379"]
 
-  kcache-node-c:
-    image: kcache:latest
-    container_name: kcache-node-c
+  HashRingcache-node-c:
+    image: HashRingcache:latest
+    container_name: HashRingcache-node-c
     network_mode: host
     depends_on:
-      - kcache-etcd
-    command: ["/app/bin/knode", "--port=8003", "--node=C", "--etcd_endpoints=http://localhost:2379"]
+      - HashRingcache-etcd
+    command: ["/app/bin/HashRingcachenode", "--port=8003", "--node=C", "--etcd_endpoints=http://localhost:2379"]
 
-  kgateway:
-    image: kcache:latest
-    container_name: kgateway
+  HashRingcachegateway:
+    image: HashRingcache:latest
+    container_name: HashRingcachegateway
     network_mode: host
     depends_on:
-      - kcache-etcd
-      - kcache-node-a
-      - kcache-node-b
-      - kcache-node-c
-    command: ["/app/bin/kgateway", "--http_port=9000", "--etcd_endpoints=http://localhost:2379"]
+      - HashRingcache-etcd
+      - HashRingcache-node-a
+      - HashRingcache-node-b
+      - HashRingcache-node-c
+    command: ["/app/bin/HashRingcachegateway", "--http_port=9000", "--etcd_endpoints=http://localhost:2379"]

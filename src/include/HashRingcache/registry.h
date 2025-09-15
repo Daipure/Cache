@@ -6,7 +6,7 @@
 #include <memory>
 #include <thread>
 
-namespace kcache {
+namespace HashRingcache {
 
 class EtcdRegistry {
 public:
@@ -15,11 +15,11 @@ public:
     }
     ~EtcdRegistry() = default;
 
-    // 将服务名和地址写入 etcd，格式为 /services/{svc_name}/{addr}，并绑定一个租约（lease）。
-    // 这样其他服务可以通过 etcd 查询到所有可用节点。
+    // 將服務名稱和位址寫入 etcd，格式為 /services/{svc_name}/{addr}，並繫結一個租約（lease）。
+    // 這樣其他服務可以透過 etcd 查詢到所有可用節點。
     bool Register(const std::string& svc_name, std::string addr);
 
-    // 撤销租约并删除服务信息，确保节点下线时不会被其他服务继续发现。
+    // 撤銷租約並刪除服務資訊，確保節點離線時不會被其他服務繼續發現。
     void Unregister();
 
 private:
@@ -34,6 +34,6 @@ private:
     std::atomic<bool> is_stop_{false};
 };
 
-}  // namespace kcache
+}  // namespace HashRingcache
 
 #endif

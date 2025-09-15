@@ -9,21 +9,21 @@
 #include <grpcpp/grpcpp.h>
 #include <etcd/Client.hpp>
 
-#include "kcache.grpc.pb.h"
-#include "kcache.pb.h"
-#include "kcache/registry.h"
+#include "HashRingcache.grpc.pb.h"
+#include "HashRingcache.pb.h"
+#include "HashRingcache/registry.h"
 
-namespace kcache {
+namespace HashRingcache {
 
 struct ServerOptions {
     std::vector<std::string> etcd_endpoints;
     std::chrono::milliseconds dial_timeout;
-    int max_msg_size;  // bytes
+    int max_msg_size;  // 位元組
     bool tls;
     std::string cert_file;
     std::string key_file;
 
-    // Default constructor to set default values
+    // 預設建構函式以設定預設值
     ServerOptions()
         : etcd_endpoints({"http://127.0.0.1:2379"}),
           dial_timeout(std::chrono::seconds(5)),
@@ -31,10 +31,10 @@ struct ServerOptions {
           tls(false) {}
 };
 
-// Function type for options
+// 選項的函式類型
 using ServerOption = std::function<void(ServerOptions*)>;
 
-// Option functions
+// 選項函式
 inline auto WithEtcdEndpoints(const std::vector<std::string>& endpoints) -> ServerOption {
     return [endpoints](ServerOptions* o) { o->etcd_endpoints = endpoints; };
 }
@@ -51,7 +51,7 @@ inline auto WithTLS(const std::string& certFile, const std::string& keyFile) -> 
     };
 }
 
-class CacheGrpcServer final : public pb::KCache::Service {
+class CacheGrpcServer final : public pb::HashRingcacheService::Service {
 public:
     CacheGrpcServer(const std::string& addr, const std::string& svc_name, ServerOptions opts = ServerOptions{});
     ~CacheGrpcServer() = default;
@@ -73,7 +73,7 @@ public:
     void Stop();
 
 private:
-    // Helper for loading TLS credentials
+    // 用於載入 TLS 憑證的輔助程式
     auto LoadTLSCredentials(const std::string& cert_file, const std::string& key_file)
         -> std::shared_ptr<grpc::ServerCredentials>;
 
@@ -89,6 +89,6 @@ private:
     ServerOptions opts_;
 };
 
-}  // namespace kcache
+}  // namespace HashRingcache
 
 #endif

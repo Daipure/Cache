@@ -9,9 +9,9 @@
 #include <unordered_set>
 #include <vector>
 
-#include "kcache/consistent_hash.h"
+#include "HashRingcache/consistent_hash.h"
 
-using namespace kcache;
+using namespace HashRingcache;
 
 class ConsistentHashTest : public ::testing::Test {
 protected:

@@ -10,16 +10,17 @@
 #include <fmt/base.h>
 #include <spdlog/spdlog.h>
 
-#include "kcache/cache.h"
-#include "kcache/group.h"
-#include "kcache/peer.h"
+#include "HashRingcache/cache.h"
+#include "HashRingcache/group.h"
+#include "HashRingcache/peer.h"
 
-namespace kcache {
+namespace HashRingcache {
 
 std::unordered_map<std::string, CacheGroup> cache_groups;
 std::mutex mtx;
 
-auto MakeCacheGroup(const std::string& name, int64_t bytes, DataGetter getter) -> CacheGroup& {
+auto MakeCacheGroup(const std::string& name, int64_t bytes, DataGetter getter) -> CacheGroup&
+{
     if (getter == nullptr) {
         spdlog::critical("no getter function!");
         std::exit(1);
@@ -29,7 +30,8 @@ auto MakeCacheGroup(const std::string& name, int64_t bytes, DataGetter getter) -
     return cache_groups[name];
 }
 
-auto GetCacheGroup(const std::string& name) -> CacheGroup* {
+auto GetCacheGroup(const std::string& name) -> CacheGroup*
+{
     std::lock_guard lock{mtx};
     if (cache_groups.find(name) == cache_groups.end()) {
         return nullptr;
@@ -37,7 +39,8 @@ auto GetCacheGroup(const std::string& name) -> CacheGroup* {
     return &cache_groups[name];
 }
 
-auto CacheGroup::Get(const std::string& key) -> ByteViewOptional {
+auto CacheGroup::Get(const std::string& key) -> ByteViewOptional
+{
     if (is_close_) {
         spdlog::error("Cache group [{}] is closed!!!", name_);
         return std::nullopt;
@@ -48,14 +51,14 @@ auto CacheGroup::Get(const std::string& key) -> ByteViewOptional {
         return std::nullopt;
     }
 
-    // 先从本地缓存中获取
+    // 先從本地快取中取得
     auto ret = cache_->Get(key);
     if (ret) {
-        ++status_.local_hits;  // 本地命中缓存次数+1
+        ++status_.local_hits;  // 本地快取命中次數+1
         return ret;
     }
 
-    ++status_.local_misses;  // 本地未命中缓存次数+1
+    ++status_.local_misses;  // 本地快取未命中次數+1
     return Load(key);
 }
 
@@ -69,7 +72,7 @@ bool CacheGroup::Set(const std::string& key, ByteView b, bool is_from_peer) {
         return false;
     }
     cache_->Set(key, b);
-    // 必须是本身这个节点设置的值，才会同步到其他节点
+    // 必須是本身這個節點設定的值，才會同步到其他節點
     if (!is_from_peer && peer_picker_) {
         SyncToPeers(key, SyncFlag::SET, b);
     }
@@ -86,9 +89,9 @@ bool CacheGroup::Delete(const std::string& key, bool is_from_peer) {
         return false;
     }
     cache_->Delete(key);
-    // 必须是本身这个节点设置的值，才会同步到其他节点
+    // 必須是本身這個節點設定的值，才會同步到其他節點
     if (!is_from_peer && peer_picker_) {
-        SyncToPeers(key, SyncFlag::DELETE, ByteView{""});
+        SyncToPeers(key, SyncFlag::DELETE, ByteView{\""});
     }
     return true;
 }
@@ -103,13 +106,13 @@ bool CacheGroup::Invalidate(const std::string& key) {
         return false;
     }
 
-    // 主动失效：删除本地缓存并通知其他节点
+    // 主動失效：刪除本地快取並通知其他節點
     cache_->Delete(key);
     spdlog::debug("Invalidated key [{}] from local cache", key);
 
-    // 通知其他节点也失效这个key
+    // 通知其他節點也失效這個 key
     if (peer_picker_) {
-        SyncToPeers(key, SyncFlag::INVALIDATE, ByteView{""});
+        SyncToPeers(key, SyncFlag::INVALIDATE, ByteView{\""});
     }
 
     return true;
@@ -125,7 +128,7 @@ bool CacheGroup::InvalidateFromPeer(const std::string& key) {
         return false;
     }
 
-    // 来自其他节点的失效请求，删除本地缓存
+    // 來自其他節點的失效請求，刪除本地快取
     cache_->Delete(key);
     spdlog::debug("Invalidated key [{}] from local cache (from peer)", key);
     return true;
@@ -138,8 +141,8 @@ void CacheGroup::SyncToPeers(const std::string& key, SyncFlag op, ByteView value
 
     switch (op) {
         case SyncFlag::SET: {
-            // 对于 SET 操作，实现最终一致性：
-            // 1. 将数据同步到管理该 key 的节点
+            // 對於 SET 操作，實作最終一致性：
+            // 1. 將資料同步到管理該 key 的節點
             auto primary_peer = peer_picker_->PickPeer(key);
             if (primary_peer) {
                 bool ok = primary_peer->Set(name_, key, value);
@@ -148,10 +151,10 @@ void CacheGroup::SyncToPeers(const std::string& key, SyncFlag op, ByteView value
                 }
             }
 
-            // 2. 向所有其他节点（除了主节点）发送失效通知，保证最终一致性
+            // 2. 向所有其他節點（除了主節點）傳送失效通知，保證最終一致性
             auto all_peers = peer_picker_->GetAllPeers();
             for (auto peer : all_peers) {
-                if (peer != primary_peer) {  // 排除已经同步过的主节点
+                if (peer != primary_peer) {  // 排除已經同步過的主節點
                     bool ok = peer->Invalidate(name_, key);
                     if (!ok) {
                         spdlog::warn("Failed to invalidate key [{}] on peer", key);
@@ -163,7 +166,7 @@ void CacheGroup::SyncToPeers(const std::string& key, SyncFlag op, ByteView value
             break;
         }
         case SyncFlag::DELETE: {
-            // 对于 DELETE 操作，需要广播到所有节点
+            // 對於 DELETE 操作，需要廣播到所有節點
             auto all_peers = peer_picker_->GetAllPeers();
             for (auto peer : all_peers) {
                 bool ok = peer->Delete(name_, key);
@@ -175,7 +178,7 @@ void CacheGroup::SyncToPeers(const std::string& key, SyncFlag op, ByteView value
             break;
         }
         case SyncFlag::INVALIDATE: {
-            // 向所有其他节点发送失效通知
+            // 向所有其他節點傳送失效通知
             auto all_peers = peer_picker_->GetAllPeers();
             for (auto peer : all_peers) {
                 bool ok = peer->Invalidate(name_, key);
@@ -206,12 +209,12 @@ auto CacheGroup::Load(const std::string& key) -> ByteViewOptional {
         return std::nullopt;
     }
     cache_->Set(key, ret.value());
-    // TODO 记录加载时间
+    // TODO 記錄載入時間
     return ret;
 }
 
 auto CacheGroup::LoadData(const std::string& key) -> ByteViewOptional {
-    // 先尝试从远程节点获取
+    // 先嘗試從遠端節點取得
     if (peer_picker_ != nullptr) {
         if (auto peer = peer_picker_->PickPeer(key); peer) {
             auto val = LoadFromPeer(peer, key);
@@ -225,7 +228,7 @@ auto CacheGroup::LoadData(const std::string& key) -> ByteViewOptional {
         }
     }
 
-    // 通过getter从数据源获取
+    // 透過 getter 從資料來源取得
     auto val = getter_(key);
     if (!val) {
         spdlog::error("Failed to get [{}] from data source", key);
@@ -243,4 +246,4 @@ auto CacheGroup::LoadFromPeer(Peer* peer, const std::string& key) -> ByteViewOpt
     return value;
 }
 
-}  // namespace kcache
+}  // namespace HashRingcache
